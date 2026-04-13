@@ -1,0 +1,1466 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>個サル 申込・管理ツール v2</title>
+<link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Zen+Kaku+Gothic+New:wght@300;400;500;700;900&display=swap" rel="stylesheet">
+<script src="https://accounts.google.com/gsi/client" async defer></script>
+<style>
+:root {
+  --g:#00E676; --g2:#69F0AE; --gd:#00C853; --glow:rgba(0,230,118,.18);
+  --bg:#080c08; --bg2:#0d120d; --bg3:#111811;
+  --s1:#172017; --s2:#1d261d; --s3:#243024;
+  --bdr:#2a382a; --bdr2:#3a503a;
+  --t1:#dceadc; --t2:#8aaa8a; --t3:#4a634a;
+  --acc:#FFE066; --red:#FF5252; --blu:#64D8FF; --ora:#FF9800;
+  --rad:10px; --ease:cubic-bezier(.4,0,.2,1);
+}
+*{margin:0;padding:0;box-sizing:border-box;}
+body{font-family:'Zen Kaku Gothic New',sans-serif;background:var(--bg);color:var(--t1);min-height:100vh;overflow-x:hidden;}
+body::before{content:'';position:fixed;inset:0;
+  background:radial-gradient(ellipse 60% 40% at 50% 0%,rgba(0,230,118,.06) 0%,transparent 60%),
+             radial-gradient(ellipse 40% 60% at 100% 50%,rgba(0,80,255,.03) 0%,transparent 50%);
+  pointer-events:none;z-index:0;}
+
+/* SCREENS */
+.screen{display:none;position:relative;z-index:1;min-height:100vh;}
+.screen.show{display:flex;flex-direction:column;}
+@keyframes fadeUp{from{opacity:0;transform:translateY(20px);}to{opacity:1;transform:none;}}
+@keyframes spin{to{transform:rotate(360deg);}}
+
+/* ============================
+   SETUP / WIZARD SCREEN
+============================ */
+#s-setup{align-items:center;justify-content:flex-start;padding:24px 16px;overflow-y:auto;}
+.wizard{width:100%;max-width:700px;margin:0 auto;}
+.wizard-header{
+  text-align:center;margin-bottom:28px;
+  animation:fadeUp .4s var(--ease);
+}
+.w-logo{font-family:'Bebas Neue',sans-serif;font-size:48px;letter-spacing:5px;color:var(--g);text-shadow:0 0 40px var(--glow);}
+.w-sub{font-size:11px;letter-spacing:3px;color:var(--t3);text-transform:uppercase;margin-top:2px;}
+
+/* Step indicator */
+.step-indicator{
+  display:flex;align-items:center;justify-content:center;gap:0;
+  margin-bottom:28px;
+}
+.si-item{display:flex;align-items:center;gap:0;}
+.si-dot{
+  width:32px;height:32px;border-radius:50%;
+  display:flex;align-items:center;justify-content:center;
+  font-size:12px;font-weight:700;transition:.3s;
+  border:2px solid var(--bdr);color:var(--t3);background:var(--s1);
+  flex-shrink:0;
+}
+.si-dot.done{background:var(--g);color:#000;border-color:var(--g);}
+.si-dot.active{border-color:var(--g);color:var(--g);box-shadow:0 0 12px var(--glow);}
+.si-line{width:40px;height:2px;background:var(--bdr);transition:.3s;}
+.si-line.done{background:var(--g);}
+.si-label{font-size:9px;color:var(--t3);text-align:center;margin-top:4px;white-space:nowrap;}
+
+/* Step cards */
+.step-card{
+  background:var(--s1);border:1px solid var(--bdr);border-radius:16px;
+  margin-bottom:16px;overflow:hidden;
+  animation:fadeUp .35s var(--ease);
+}
+.step-card-head{
+  padding:16px 20px;border-bottom:1px solid var(--bdr);
+  display:flex;align-items:center;gap:12px;
+  background:linear-gradient(90deg,var(--s2) 0%,var(--s1) 100%);
+}
+.step-badge{
+  width:28px;height:28px;border-radius:50%;background:var(--g);
+  color:#000;font-size:12px;font-weight:900;
+  display:flex;align-items:center;justify-content:center;flex-shrink:0;
+}
+.step-card-title{font-size:14px;font-weight:700;}
+.step-card-desc{font-size:11px;color:var(--t2);margin-top:1px;}
+.step-card-body{padding:20px;}
+
+/* Guide blocks */
+.guide-block{
+  background:var(--bg3);border:1px solid var(--bdr);border-radius:8px;
+  padding:14px 16px;margin-bottom:12px;
+}
+.guide-block-title{font-size:12px;font-weight:700;margin-bottom:6px;display:flex;align-items:center;gap:6px;}
+.guide-block-desc{font-size:11px;color:var(--t2);line-height:1.7;}
+.code-block{
+  background:var(--bg);border:1px solid var(--bdr2);border-radius:6px;
+  padding:10px 14px;margin-top:8px;font-size:11px;font-family:monospace;
+  color:var(--g);line-height:1.6;word-break:break-all;position:relative;
+}
+.copy-btn{
+  position:absolute;top:6px;right:8px;
+  background:var(--s2);border:1px solid var(--bdr);border-radius:4px;
+  color:var(--t2);font-size:10px;cursor:pointer;padding:2px 8px;
+  font-family:'Zen Kaku Gothic New',sans-serif;transition:.15s;
+}
+.copy-btn:hover{color:var(--g);border-color:var(--g);}
+.img-placeholder{
+  background:var(--bg);border:1px dashed var(--bdr2);border-radius:6px;
+  padding:20px;text-align:center;margin-top:8px;color:var(--t3);font-size:11px;
+}
+.warning-box{
+  background:rgba(255,152,0,.08);border:1px solid rgba(255,152,0,.25);
+  border-radius:8px;padding:12px 14px;margin-bottom:12px;
+  font-size:11px;color:var(--ora);line-height:1.6;
+}
+.success-box{
+  background:rgba(0,230,118,.08);border:1px solid rgba(0,230,118,.25);
+  border-radius:8px;padding:12px 14px;margin-bottom:12px;
+  font-size:11px;color:var(--g);line-height:1.6;
+}
+
+/* Form elements */
+.fi{display:flex;flex-direction:column;gap:5px;margin-bottom:12px;}
+.fi label{font-size:11px;color:var(--t3);font-weight:500;letter-spacing:.5px;}
+.fi input,.fi textarea,.fi select{
+  background:var(--bg3);border:1px solid var(--bdr);border-radius:8px;
+  padding:10px 14px;color:var(--t1);font-size:13px;
+  font-family:'Zen Kaku Gothic New',sans-serif;transition:.18s;width:100%;
+}
+.fi input:focus,.fi textarea:focus,.fi select:focus{outline:none;border-color:var(--g);box-shadow:0 0 0 3px var(--glow);}
+.fi input::placeholder,.fi textarea::placeholder{color:var(--t3);}
+.fi .hint{font-size:10px;color:var(--t3);line-height:1.5;}
+.fi textarea{resize:vertical;min-height:70px;}
+
+/* Organizer tags */
+.org-tags{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px;min-height:32px;}
+.org-tag{
+  display:inline-flex;align-items:center;gap:6px;
+  background:var(--s2);border:1px solid var(--bdr);border-radius:100px;
+  padding:4px 10px;font-size:11px;color:var(--t1);
+}
+.org-tag.primary{border-color:var(--acc);color:var(--acc);}
+.org-tag button{background:none;border:none;color:var(--t3);cursor:pointer;font-size:13px;line-height:1;padding:0;}
+.org-tag button:hover{color:var(--red);}
+.org-add-row{display:flex;gap:8px;}
+.org-add-row input{flex:1;background:var(--bg3);border:1px solid var(--bdr);border-radius:8px;padding:9px 12px;color:var(--t1);font-size:12px;font-family:'Zen Kaku Gothic New',sans-serif;}
+.org-add-row input:focus{outline:none;border-color:var(--g);}
+
+/* Event rows */
+.ev-row{
+  background:var(--bg3);border:1px solid var(--bdr);border-radius:10px;
+  padding:14px;margin-bottom:10px;
+}
+.ev-row-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;}
+.ev-row-title{font-size:12px;font-weight:700;color:var(--t2);}
+.ev-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;}
+@media(max-width:480px){.ev-grid{grid-template-columns:1fr;}}
+.ev-fi{display:flex;flex-direction:column;gap:4px;}
+.ev-fi label{font-size:10px;color:var(--t3);}
+.ev-fi input,.ev-fi select{
+  background:var(--bg2);border:1px solid var(--bdr);border-radius:6px;
+  padding:8px 10px;color:var(--t1);font-size:12px;
+  font-family:'Zen Kaku Gothic New',sans-serif;width:100%;
+}
+.ev-fi input:focus,.ev-fi select:focus{outline:none;border-color:var(--g);}
+
+/* Nav buttons */
+.wizard-nav{display:flex;justify-content:space-between;align-items:center;margin-top:20px;padding-bottom:40px;}
+
+/* ============================
+   BUTTONS
+============================ */
+.btn{
+  padding:10px 20px;border-radius:var(--rad);
+  font-family:'Zen Kaku Gothic New',sans-serif;
+  font-size:13px;font-weight:700;cursor:pointer;
+  transition:.18s var(--ease);display:inline-flex;align-items:center;gap:7px;
+  border:none;white-space:nowrap;
+}
+.btn-primary{background:var(--g);color:#000;}
+.btn-primary:hover{background:var(--g2);transform:translateY(-1px);box-shadow:0 6px 24px rgba(0,230,118,.3);}
+.btn-primary:disabled{opacity:.35;cursor:not-allowed;transform:none;box-shadow:none;}
+.btn-ghost{background:transparent;border:1px solid var(--bdr);color:var(--t2);}
+.btn-ghost:hover{border-color:var(--g);color:var(--g);}
+.btn-danger{background:rgba(255,82,82,.1);border:1px solid rgba(255,82,82,.3);color:var(--red);}
+.btn-danger:hover{background:rgba(255,82,82,.2);}
+.btn-accent{background:var(--acc);color:#000;}
+.btn-sm{padding:6px 12px;font-size:11px;}
+.btn-xs{padding:4px 8px;font-size:10px;}
+
+/* ============================
+   LOGIN SCREEN
+============================ */
+#s-login{align-items:center;justify-content:center;padding:20px;}
+.login-card{
+  width:100%;max-width:400px;background:var(--s1);border:1px solid var(--bdr);
+  border-radius:20px;padding:44px 32px;text-align:center;
+  box-shadow:0 0 80px rgba(0,230,118,.05),0 20px 60px rgba(0,0,0,.5);
+  animation:fadeUp .4s var(--ease);
+}
+.l-logo{font-family:'Bebas Neue',sans-serif;font-size:48px;letter-spacing:5px;color:var(--g);text-shadow:0 0 40px var(--glow);line-height:1;}
+.l-sub{font-size:10px;letter-spacing:3px;color:var(--t3);text-transform:uppercase;margin-bottom:28px;margin-top:2px;}
+.l-desc{font-size:12px;color:var(--t2);line-height:1.7;margin-bottom:24px;}
+.google-btn-wrap{display:flex;justify-content:center;}
+.l-note{font-size:10px;color:var(--t3);margin-top:16px;line-height:1.6;}
+
+/* ============================
+   APP SHELL
+============================ */
+#s-app{background:var(--bg);}
+.topbar{
+  background:var(--bg2);border-bottom:1px solid var(--bdr);height:56px;padding:0 18px;
+  display:flex;align-items:center;justify-content:space-between;
+  position:sticky;top:0;z-index:100;flex-shrink:0;
+}
+.tb-logo{font-family:'Bebas Neue',sans-serif;font-size:24px;letter-spacing:3px;color:var(--g);text-shadow:0 0 20px var(--glow);}
+.tb-right{display:flex;align-items:center;gap:8px;}
+.av-wrap{display:flex;align-items:center;gap:7px;background:var(--s1);border:1px solid var(--bdr);border-radius:100px;padding:4px 12px 4px 4px;}
+.av-img{width:26px;height:26px;border-radius:50%;object-fit:cover;}
+.av-init{width:26px;height:26px;border-radius:50%;background:var(--gd);color:#000;display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:900;}
+.av-name{font-size:12px;font-weight:500;}
+.role-pill{padding:2px 8px;border-radius:100px;font-size:9px;font-weight:700;letter-spacing:.5px;}
+.pill-org{background:var(--acc);color:#000;}
+.pill-user{background:var(--s2);border:1px solid var(--bdr);color:var(--t2);}
+
+/* TABS */
+.tabs{background:var(--bg2);border-bottom:1px solid var(--bdr);display:flex;overflow-x:auto;flex-shrink:0;}
+.tabs::-webkit-scrollbar{display:none;}
+.tab{
+  padding:13px 20px;font-size:12px;font-weight:500;color:var(--t3);cursor:pointer;
+  border-bottom:2px solid transparent;transition:.18s;white-space:nowrap;
+  display:flex;align-items:center;gap:5px;
+  background:none;border-left:none;border-right:none;border-top:none;
+  font-family:'Zen Kaku Gothic New',sans-serif;
+}
+.tab:hover{color:var(--t2);}
+.tab.on{color:var(--g);border-bottom-color:var(--g);}
+.tab .cnt{background:var(--g);color:#000;border-radius:100px;padding:0 6px;font-size:9px;font-weight:900;min-width:16px;text-align:center;}
+
+/* CONTENT / PANELS */
+.content{flex:1;overflow-y:auto;}
+.panel{display:none;padding:22px 18px;max-width:880px;margin:0 auto;}
+.panel.on{display:block;}
+.s-head{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;margin-bottom:18px;}
+.s-title{font-size:17px;font-weight:700;display:flex;align-items:center;gap:8px;}
+.btn-row{display:flex;gap:8px;flex-wrap:wrap;}
+
+/* CARD */
+.card{background:var(--s1);border:1px solid var(--bdr);border-radius:13px;overflow:hidden;margin-bottom:14px;}
+.card-head{padding:15px 18px;border-bottom:1px solid var(--bdr);display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;}
+.card-title{font-size:14px;font-weight:700;display:flex;align-items:center;gap:7px;}
+.card-body{padding:18px;}
+
+/* EVENT CARDS */
+.event-card{background:linear-gradient(135deg,var(--s1) 0%,var(--s2) 100%);border:1px solid var(--bdr);border-radius:13px;padding:20px;margin-bottom:14px;position:relative;overflow:hidden;}
+.event-card::after{content:'⚽';position:absolute;right:-8px;bottom:-14px;font-size:80px;opacity:.04;}
+.event-title{font-family:'Bebas Neue',sans-serif;font-size:26px;letter-spacing:2px;margin-bottom:8px;}
+.event-meta{display:flex;flex-wrap:wrap;gap:10px;margin-bottom:12px;}
+.meta-item{font-size:11px;color:var(--t2);display:flex;align-items:center;gap:3px;}
+.cap-bar{height:5px;background:var(--bg3);border-radius:100px;overflow:hidden;margin-top:10px;}
+.cap-fill{height:100%;border-radius:100px;transition:width .6s var(--ease);}
+.fill-ok{background:linear-gradient(90deg,var(--g),var(--g2));}
+.fill-warn{background:linear-gradient(90deg,#ff9800,var(--acc));}
+.fill-full{background:linear-gradient(90deg,var(--red),#ff8a80);}
+.cap-labels{display:flex;justify-content:space-between;font-size:10px;margin-bottom:4px;}
+
+/* CHIPS */
+.chip{display:inline-flex;align-items:center;gap:3px;padding:2px 9px;border-radius:100px;font-size:9px;font-weight:700;letter-spacing:.3px;}
+.chip-open{background:rgba(0,230,118,.1);color:var(--g);border:1px solid rgba(0,230,118,.25);}
+.chip-full{background:rgba(255,82,82,.1);color:var(--red);border:1px solid rgba(255,82,82,.25);}
+.chip-confirm{background:rgba(0,230,118,.1);color:var(--g);border:1px solid rgba(0,230,118,.25);}
+.chip-wait{background:rgba(255,224,102,.1);color:var(--acc);border:1px solid rgba(255,224,102,.25);}
+.chip-cancel{background:rgba(74,99,74,.15);color:var(--t3);border:1px solid var(--bdr);}
+
+/* FORM */
+.fgrid{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:12px;}
+@media(max-width:540px){.fgrid{grid-template-columns:1fr;}}
+.fg{display:flex;flex-direction:column;gap:4px;}
+.fg.span2{grid-column:1/-1;}
+.fg label{font-size:10px;color:var(--t3);font-weight:500;letter-spacing:.5px;}
+.fg input,.fg select,.fg textarea{
+  background:var(--bg3);border:1px solid var(--bdr);border-radius:7px;
+  padding:9px 12px;color:var(--t1);font-size:13px;
+  font-family:'Zen Kaku Gothic New',sans-serif;transition:.18s;width:100%;
+}
+.fg input:focus,.fg select:focus,.fg textarea:focus{outline:none;border-color:var(--g);box-shadow:0 0 0 3px var(--glow);}
+.fg input::placeholder,.fg textarea::placeholder{color:var(--t3);}
+.fg textarea{resize:vertical;min-height:70px;}
+
+/* STATS */
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:9px;margin-bottom:18px;}
+.stat{background:var(--s1);border:1px solid var(--bdr);border-radius:var(--rad);padding:14px;transition:.2s;}
+.stat:hover{border-color:var(--g);}
+.stat-l{font-size:9px;color:var(--t3);letter-spacing:.5px;text-transform:uppercase;margin-bottom:3px;}
+.stat-v{font-family:'Bebas Neue',sans-serif;font-size:32px;letter-spacing:1px;line-height:1;}
+.cv-g{color:var(--g);} .cv-y{color:var(--acc);} .cv-r{color:var(--red);} .cv-b{color:var(--blu);}
+
+/* TABLE */
+.tbl-wrap{background:var(--s1);border:1px solid var(--bdr);border-radius:13px;overflow:hidden;}
+.tbl-bar{padding:12px 16px;border-bottom:1px solid var(--bdr);display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;}
+.tbl-ctrls{display:flex;gap:7px;align-items:center;flex-wrap:wrap;}
+.tbl-srch{background:var(--bg3);border:1px solid var(--bdr);border-radius:7px;padding:6px 11px;color:var(--t1);font-size:11px;font-family:'Zen Kaku Gothic New',sans-serif;width:160px;}
+.tbl-srch:focus{outline:none;border-color:var(--g);}
+.tbl-sel{background:var(--bg3);border:1px solid var(--bdr);border-radius:7px;padding:6px 10px;color:var(--t1);font-size:11px;font-family:'Zen Kaku Gothic New',sans-serif;}
+.tbl-over{overflow-x:auto;}
+table{width:100%;border-collapse:collapse;}
+thead tr{border-bottom:1px solid var(--bdr);}
+th{padding:9px 13px;font-size:9px;font-weight:700;color:var(--t3);letter-spacing:.5px;text-align:left;background:var(--bg3);text-transform:uppercase;white-space:nowrap;}
+td{padding:11px 13px;font-size:11px;border-bottom:1px solid rgba(42,56,42,.35);vertical-align:middle;}
+tr:last-child td{border-bottom:none;}
+tbody tr{transition:.15s;}
+tbody tr:hover{background:rgba(0,230,118,.03);}
+
+/* MY STATUS */
+.my-card{background:var(--s1);border:1px solid var(--bdr);border-radius:13px;padding:18px;margin-bottom:12px;}
+.my-row{display:flex;justify-content:space-between;align-items:center;padding:8px 0;border-bottom:1px solid rgba(42,56,42,.35);}
+.my-row:last-of-type{border-bottom:none;}
+.my-lbl{font-size:10px;color:var(--t3);}
+.my-val{font-size:12px;font-weight:500;}
+
+/* ORGANIZER MANAGEMENT */
+.org-mgr-item{
+  display:flex;align-items:center;justify-content:space-between;
+  padding:10px 14px;background:var(--bg3);border:1px solid var(--bdr);border-radius:8px;margin-bottom:7px;
+}
+.org-info{display:flex;align-items:center;gap:10px;}
+.org-av{width:28px;height:28px;border-radius:50%;background:var(--gd);color:#000;display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:900;flex-shrink:0;}
+.org-email{font-size:12px;font-weight:500;}
+.org-primary-badge{padding:1px 7px;background:var(--acc);color:#000;border-radius:100px;font-size:9px;font-weight:700;margin-left:6px;}
+
+/* ALERTS */
+.alert{padding:10px 14px;border-radius:var(--rad);font-size:11px;margin-bottom:12px;display:flex;align-items:flex-start;gap:7px;line-height:1.5;}
+.a-ok{background:rgba(0,230,118,.08);border:1px solid rgba(0,230,118,.2);color:#69f0ae;}
+.a-err{background:rgba(255,82,82,.08);border:1px solid rgba(255,82,82,.2);color:#ff8a80;}
+.a-info{background:rgba(100,216,255,.08);border:1px solid rgba(100,216,255,.2);color:var(--blu);}
+.a-warn{background:rgba(255,224,102,.08);border:1px solid rgba(255,224,102,.2);color:var(--acc);}
+
+/* TOAST */
+#toast{position:fixed;bottom:18px;right:18px;z-index:9999;background:var(--s2);border:1px solid var(--g);color:var(--g);padding:10px 16px;border-radius:var(--rad);font-size:12px;font-weight:600;opacity:0;transform:translateY(14px);transition:.25s var(--ease);pointer-events:none;box-shadow:0 8px 32px rgba(0,230,118,.15);}
+#toast.show{opacity:1;transform:none;}
+
+/* MODAL */
+.modal-bg{display:none;position:fixed;inset:0;background:rgba(0,0,0,.75);z-index:200;align-items:center;justify-content:center;padding:20px;}
+.modal-bg.open{display:flex;}
+.modal{background:var(--s1);border:1px solid var(--bdr);border-radius:14px;padding:24px;width:100%;max-width:420px;animation:fadeUp .25s var(--ease);}
+.modal h3{font-size:15px;font-weight:700;margin-bottom:8px;}
+.modal p{font-size:12px;color:var(--t2);line-height:1.6;}
+.modal-acts{display:flex;gap:8px;justify-content:flex-end;margin-top:16px;}
+
+/* SPINNER */
+.spinner{display:inline-block;width:14px;height:14px;border-radius:50%;border:2px solid rgba(0,230,118,.2);border-top-color:var(--g);animation:spin .7s linear infinite;}
+
+/* SHEET TABLE */
+.sheet-tbl th{font-size:9px;}
+.sheet-tbl td{padding:7px 11px;white-space:nowrap;font-size:10px;font-family:monospace;}
+.row-wait td{color:var(--acc);}
+.row-cancel td{color:var(--t3);opacity:.55;}
+
+/* EMPTY */
+.empty{padding:36px 20px;text-align:center;}
+.empty .ico{font-size:36px;opacity:.25;margin-bottom:8px;}
+.empty p{font-size:12px;color:var(--t3);}
+
+/* SECTION DIVIDER */
+.sec-div{font-size:10px;color:var(--t3);letter-spacing:2px;text-transform:uppercase;margin:20px 0 10px;padding-bottom:6px;border-bottom:1px solid var(--bdr);}
+
+/* RESET BTN */
+#reset-btn{position:fixed;bottom:14px;left:14px;z-index:9998;padding:5px 9px;background:var(--s1);border:1px solid var(--bdr);border-radius:var(--rad);color:var(--t3);font-size:9px;cursor:pointer;font-family:'Zen Kaku Gothic New',sans-serif;}
+</style>
+</head>
+<body>
+
+<!-- ============================================================
+     SCREEN 0 : セットアップウィザード
+============================================================ -->
+<div id="s-setup" class="screen show">
+  <div class="wizard">
+    <div class="wizard-header">
+      <div class="w-logo">⚽ FUTSAL</div>
+      <div class="w-sub">個サル 申込・管理ツール — 初回セットアップ</div>
+    </div>
+
+    <!-- Step Indicator -->
+    <div style="display:flex;flex-direction:column;align-items:center;margin-bottom:24px;">
+      <div class="step-indicator">
+        <div class="si-item">
+          <div class="si-dot active" id="si1">1</div>
+        </div>
+        <div class="si-line" id="sl1"></div>
+        <div class="si-item">
+          <div class="si-dot" id="si2">2</div>
+        </div>
+        <div class="si-line" id="sl2"></div>
+        <div class="si-item">
+          <div class="si-dot" id="si3">3</div>
+        </div>
+        <div class="si-line" id="sl3"></div>
+        <div class="si-item">
+          <div class="si-dot" id="si4">4</div>
+        </div>
+      </div>
+      <div style="display:flex;gap:0;width:100%;max-width:320px;justify-content:space-around;margin-top:6px;">
+        <span class="si-label">Google Cloud</span>
+        <span class="si-label">スプレッドシート</span>
+        <span class="si-label">主催者設定</span>
+        <span class="si-label">イベント設定</span>
+      </div>
+    </div>
+
+    <!-- STEP 1: Google Cloud -->
+    <div id="wizard-step-1">
+      <div class="step-card">
+        <div class="step-card-head">
+          <div class="step-badge">1</div>
+          <div>
+            <div class="step-card-title">🔑 Google Cloud Console でOAuthを設定する</div>
+            <div class="step-card-desc">クライアントIDを取得するための手順です（所要時間：約5〜10分）</div>
+          </div>
+        </div>
+        <div class="step-card-body">
+
+          <div class="guide-block">
+            <div class="guide-block-title">① Google Cloud Console にアクセス</div>
+            <div class="guide-block-desc">
+              下記URLにアクセスし、主催者の <strong style="color:var(--t1);">Googleアカウントでログイン</strong> してください。<br>
+              （ログインするアカウントがプロジェクトのオーナーになります）
+            </div>
+            <div class="code-block">
+              https://console.cloud.google.com/
+              <button class="copy-btn" onclick="copyText('https://console.cloud.google.com/')">コピー</button>
+            </div>
+          </div>
+
+          <div class="guide-block">
+            <div class="guide-block-title">② 新しいプロジェクトを作成</div>
+            <div class="guide-block-desc">
+              画面上部の「プロジェクトを選択」→「新しいプロジェクト」をクリック。<br>
+              プロジェクト名は <strong style="color:var(--t1);">futsal-manager</strong> など任意の名前でOKです。<br>
+              作成後、そのプロジェクトを選択した状態にしてください。
+            </div>
+          </div>
+
+          <div class="guide-block">
+            <div class="guide-block-title">③ Google Sheets API を有効化</div>
+            <div class="guide-block-desc">
+              左メニュー「APIとサービス」→「ライブラリ」→ 検索欄に <strong style="color:var(--t1);">"Google Sheets API"</strong> と入力→「有効にする」をクリック。
+            </div>
+          </div>
+
+          <div class="guide-block">
+            <div class="guide-block-title">④ OAuth 同意画面を設定</div>
+            <div class="guide-block-desc">
+              「APIとサービス」→「OAuth 同意画面」→ <strong style="color:var(--t1);">「外部」</strong> を選択して「作成」。<br>
+              アプリ名（例：個サル管理ツール）とサポートメールを入力して「保存して次へ」を繰り返し最後まで進めてください。<br>
+              ※ スコープの追加・テストユーザーの追加は <strong style="color:var(--acc);">後で行うため今はスキップでOK</strong> です。
+            </div>
+          </div>
+
+          <div class="guide-block">
+            <div class="guide-block-title">⑤ OAuth クライアントIDを作成</div>
+            <div class="guide-block-desc">
+              「APIとサービス」→「認証情報」→「認証情報を作成」→「OAuthクライアントID」を選択。<br><br>
+              <strong style="color:var(--t1);">アプリケーションの種類：</strong>「ウェブアプリケーション」を選択<br><br>
+              <strong style="color:var(--t1);">承認済みのJavaScript生成元：</strong>このHTMLを置くURLを入力。ローカルテストなら：
+            </div>
+            <div class="code-block">
+              http://localhost<br>
+              http://localhost:8080<br>
+              （本番はhttpsのURLを追加）
+              <button class="copy-btn" onclick="copyText('http://localhost\nhttp://localhost:8080')">コピー</button>
+            </div>
+            <div class="guide-block-desc" style="margin-top:10px;">
+              「作成」をクリックすると <strong style="color:var(--g);">クライアントID</strong> が表示されます。それをコピーしておいてください。
+            </div>
+          </div>
+
+          <div class="warning-box">
+            ⚠️ <strong>テストユーザーについて：</strong> OAuth同意画面が「テスト」状態の場合、ログインできるのはテストユーザーとして登録したGmailアドレスのみです。全員が使えるようにするには「本番環境に公開」に変更するか、使用するアカウントをテストユーザーに追加してください。
+          </div>
+
+          <div class="fi">
+            <label>📋 取得した OAuth クライアントID を貼り付け *</label>
+            <input type="text" id="cfg-clientid" placeholder="xxxxxxxxxx.apps.googleusercontent.com">
+            <span class="hint">クライアントIDは「〇〇〇.apps.googleusercontent.com」という形式です</span>
+          </div>
+
+          <div class="fi">
+            <label>🔗 API キー（省略可）</label>
+            <input type="text" id="cfg-apikey" placeholder="AIzaSy...（Sheets API読み取り用）">
+            <span class="hint">未ログイン時のSheet読み込みに使用。設定しない場合はログイン必須になります。</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="wizard-nav">
+        <button class="btn btn-ghost" onclick="loadDemo()">🎮 デモで試す（API不要）</button>
+        <button class="btn btn-primary" onclick="nextStep(1)">次へ → スプレッドシート設定</button>
+      </div>
+    </div>
+
+    <!-- STEP 2: Spreadsheet -->
+    <div id="wizard-step-2" style="display:none;">
+      <div class="step-card">
+        <div class="step-card-head">
+          <div class="step-badge">2</div>
+          <div>
+            <div class="step-card-title">📊 Googleスプレッドシートを準備する</div>
+            <div class="step-card-desc">参加者データが書き込まれるスプレッドシートを設定します</div>
+          </div>
+        </div>
+        <div class="step-card-body">
+
+          <div class="guide-block">
+            <div class="guide-block-title">① 新しいスプレッドシートを作成</div>
+            <div class="guide-block-desc">
+              Googleスプレッドシートを新規作成し、シート名を <strong style="color:var(--t1);">「参加者管理」</strong> に変更してください。<br>
+              （デフォルトの「シート1」でも動作しますが、下記のSHEET_NAMEと合わせてください）
+            </div>
+            <div class="code-block">
+              https://sheets.new
+              <button class="copy-btn" onclick="copyText('https://sheets.new')">コピー</button>
+            </div>
+          </div>
+
+          <div class="guide-block">
+            <div class="guide-block-title">② スプレッドシートIDをコピー</div>
+            <div class="guide-block-desc">
+              スプレッドシートのURLから <strong style="color:var(--g);">IDの部分</strong> をコピーしてください：
+            </div>
+            <div class="code-block">
+              https://docs.google.com/spreadsheets/d/<span style="color:var(--acc);">【ここがID】</span>/edit
+              <button class="copy-btn" onclick="copyText('スプレッドシートのURL例')">コピー</button>
+            </div>
+          </div>
+
+          <div class="guide-block">
+            <div class="guide-block-title">③ スプレッドシートの共有設定</div>
+            <div class="guide-block-desc">
+              スプレッドシートを <strong style="color:var(--t1);">「リンクを知っている全員が編集可能」</strong> に設定するか、<br>
+              主催者全員のGmailアドレスを「編集者」として共有してください。<br><br>
+              ※ セキュリティを高めたい場合は主催者のみに共有を限定することを推奨します。
+            </div>
+          </div>
+
+          <div class="fi">
+            <label>📋 スプレッドシートID *</label>
+            <input type="text" id="cfg-sheetid" placeholder="1BxiMVs0XRA5nFMdKvBdBZjgmUUqptlbs74OgVE2upms">
+            <span class="hint">URLの /d/ と /edit の間にある文字列</span>
+          </div>
+          <div class="fi">
+            <label>📄 シート名</label>
+            <input type="text" id="cfg-sheetname" value="参加者管理" placeholder="参加者管理">
+            <span class="hint">スプレッドシートのタブ名と一致させてください（デフォルト：参加者管理）</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="wizard-nav">
+        <button class="btn btn-ghost" onclick="prevStep(2)">← 戻る</button>
+        <button class="btn btn-primary" onclick="nextStep(2)">次へ → 主催者設定</button>
+      </div>
+    </div>
+
+    <!-- STEP 3: Organizers -->
+    <div id="wizard-step-3" style="display:none;">
+      <div class="step-card">
+        <div class="step-card-head">
+          <div class="step-badge">3</div>
+          <div>
+            <div class="step-card-title">👑 主催者（管理者）のGoogleアカウントを登録</div>
+            <div class="step-card-desc">複数アカウントで管理権限を共有できます</div>
+          </div>
+        </div>
+        <div class="step-card-body">
+          <div class="success-box">
+            ✅ ここに登録したGmailアドレスでログインすると、<strong>管理者パネル・参加者一覧・スプレッドシート連携</strong>の全機能が使えるようになります。<br>
+            参加者アカウントには管理機能は表示されません。
+          </div>
+
+          <div class="sec-div">登録済みの主催者</div>
+          <div id="org-tags-list"></div>
+
+          <div class="sec-div">主催者を追加</div>
+          <div class="org-add-row">
+            <input type="email" id="org-input" placeholder="organizer@gmail.com" onkeydown="if(event.key==='Enter')addOrg()">
+            <button class="btn btn-primary btn-sm" onclick="addOrg()">＋ 追加</button>
+          </div>
+          <p style="font-size:10px;color:var(--t3);margin-top:8px;">※ 最初に追加したアドレスが「代表主催者」となります。後から変更可能です。</p>
+        </div>
+      </div>
+
+      <div class="wizard-nav">
+        <button class="btn btn-ghost" onclick="prevStep(3)">← 戻る</button>
+        <button class="btn btn-primary" onclick="nextStep(3)">次へ → イベント設定</button>
+      </div>
+    </div>
+
+    <!-- STEP 4: Events -->
+    <div id="wizard-step-4" style="display:none;">
+      <div class="step-card">
+        <div class="step-card-head">
+          <div class="step-badge">4</div>
+          <div>
+            <div class="step-card-title">📅 開催イベントを登録</div>
+            <div class="step-card-desc">参加申込を受け付けるイベントを追加します（後から変更可能）</div>
+          </div>
+        </div>
+        <div class="step-card-body">
+          <div id="event-rows"></div>
+          <button class="btn btn-ghost btn-sm" onclick="addEventRow()" style="margin-bottom:8px;">＋ イベントを追加</button>
+        </div>
+      </div>
+
+      <div class="wizard-nav">
+        <button class="btn btn-ghost" onclick="prevStep(4)">← 戻る</button>
+        <button class="btn btn-primary" onclick="saveConfig()">✅ 設定完了・ツールを開始する</button>
+      </div>
+    </div>
+
+  </div>
+</div>
+
+<!-- ============================================================
+     SCREEN 1 : ログイン
+============================================================ -->
+<div id="s-login" class="screen">
+  <div class="login-card">
+    <div class="l-logo">⚽ FUTSAL</div>
+    <div class="l-sub">個サル 申込・管理ツール</div>
+    <p class="l-desc">参加申込・確認にはGoogleアカウントでのログインが必要です。<br>主催者の方は登録済みのGmailでログインしてください。</p>
+    <div class="google-btn-wrap"><div id="google-signin-btn"></div></div>
+    <div id="login-err"></div>
+    <p class="l-note">Google OAuth 2.0 を使用して認証します。<br>個人情報はGoogleスプレッドシートのみに保存されます。</p>
+    <button class="btn btn-ghost btn-sm" style="margin-top:14px;width:100%;justify-content:center;" onclick="showScreen('s-setup')">⚙️ 設定を変更する</button>
+  </div>
+</div>
+
+<!-- ============================================================
+     SCREEN 2 : メインアプリ
+============================================================ -->
+<div id="s-app" class="screen">
+
+  <header class="topbar">
+    <div class="tb-logo">⚽ FUTSAL</div>
+    <div class="tb-right">
+      <div class="av-wrap">
+        <img id="av-img" class="av-img" src="" alt="" style="display:none;">
+        <div id="av-init" class="av-init">?</div>
+        <span id="av-name" class="av-name"></span>
+        <span id="av-role" class="role-pill pill-user">参加者</span>
+      </div>
+      <button class="btn btn-ghost btn-sm" onclick="signOut()">ログアウト</button>
+    </div>
+  </header>
+
+  <nav class="tabs">
+    <button class="tab on" data-p="p-events" onclick="go('p-events',this)">🏟️ イベント</button>
+    <button class="tab" data-p="p-register" onclick="go('p-register',this)">✍️ 参加申込</button>
+    <button class="tab" data-p="p-mine" onclick="go('p-mine',this)">👤 マイ申込</button>
+    <button class="tab org-only" data-p="p-admin" onclick="go('p-admin',this)" style="display:none;">🔐 管理 <span class="cnt" id="admin-cnt">0</span></button>
+    <button class="tab org-only" data-p="p-orgs" onclick="go('p-orgs',this)" style="display:none;">👑 主催者管理</button>
+    <button class="tab org-only" data-p="p-sheet" onclick="go('p-sheet',this)" style="display:none;">📊 シート</button>
+  </nav>
+
+  <div class="content">
+
+    <!-- EVENTS -->
+    <div id="p-events" class="panel on">
+      <div class="s-head">
+        <div class="s-title">🏟️ 開催イベント</div>
+        <button class="btn btn-ghost btn-sm" onclick="renderEvents()">🔄 更新</button>
+      </div>
+      <div id="events-list"></div>
+    </div>
+
+    <!-- REGISTER -->
+    <div id="p-register" class="panel">
+      <div class="s-head"><div class="s-title">✍️ 参加申込</div></div>
+      <div id="reg-alert"></div>
+      <div class="card">
+        <div class="card-head"><div class="card-title">📋 申込フォーム</div></div>
+        <div class="card-body">
+          <div class="fgrid">
+            <div class="fg"><label>氏名 *</label><input id="f-name" type="text" placeholder="田中 太郎"></div>
+            <div class="fg"><label>ふりがな *</label><input id="f-kana" type="text" placeholder="たなか たろう"></div>
+            <div class="fg"><label>電話番号 *</label><input id="f-phone" type="tel" placeholder="090-0000-0000"></div>
+            <div class="fg"><label>レベル *</label>
+              <select id="f-level">
+                <option value="">選択してください</option>
+                <option>初心者</option><option>中級者</option><option>上級者</option>
+              </select>
+            </div>
+            <div class="fg"><label>参加イベント *</label><select id="f-event"><option value="">選択してください</option></select></div>
+            <div class="fg"><label>性別</label>
+              <select id="f-gender"><option>男性</option><option>女性</option><option>その他</option></select>
+            </div>
+            <div class="fg span2"><label>備考</label><textarea id="f-notes" placeholder="アレルギー・配慮事項など"></textarea></div>
+          </div>
+          <button class="btn btn-primary" onclick="submitReg()">🚀 申込を送信する</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- MY STATUS -->
+    <div id="p-mine" class="panel">
+      <div class="s-head"><div class="s-title">👤 マイ申込状況</div></div>
+      <div id="mine-list"></div>
+    </div>
+
+    <!-- ADMIN -->
+    <div id="p-admin" class="panel">
+      <div class="s-head">
+        <div class="s-title">🔐 参加者管理</div>
+        <div class="btn-row">
+          <button class="btn btn-ghost btn-sm" onclick="loadFromSheet()"><span class="spinner" id="load-spin" style="display:none;"></span> Sheetsから取得</button>
+          <button class="btn btn-ghost btn-sm" onclick="syncToSheet()">☁️ Sheetsに同期</button>
+          <button class="btn btn-ghost btn-sm" onclick="exportCSV()">📥 CSV</button>
+        </div>
+      </div>
+      <div class="stats" id="admin-stats"></div>
+      <div class="tbl-wrap">
+        <div class="tbl-bar">
+          <div style="font-size:12px;font-weight:700;">参加者一覧</div>
+          <div class="tbl-ctrls">
+            <input class="tbl-srch" id="srch" type="text" placeholder="🔍 氏名・メール" oninput="renderTable()">
+            <select class="tbl-sel" id="flt-ev" onchange="renderTable()"><option value="">全イベント</option></select>
+            <select class="tbl-sel" id="flt-st" onchange="renderTable()">
+              <option value="">全ステータス</option>
+              <option value="確定">確定</option>
+              <option value="キャンセル待ち">待機</option>
+              <option value="キャンセル済">取消</option>
+            </select>
+          </div>
+        </div>
+        <div class="tbl-over">
+          <table><thead><tr>
+            <th>#</th><th>氏名</th><th>メール</th><th>電話</th><th>レベル</th>
+            <th>イベント</th><th>申込日時</th><th>状態</th><th>操作</th>
+          </tr></thead>
+          <tbody id="tbl-body"></tbody></table>
+        </div>
+      </div>
+    </div>
+
+    <!-- ORGANIZER MANAGEMENT -->
+    <div id="p-orgs" class="panel">
+      <div class="s-head">
+        <div class="s-title">👑 主催者アカウント管理</div>
+      </div>
+      <div class="alert a-info">💡 ここに登録されたGmailアドレスは、ログイン時に自動で「主催者」権限が付与されます。変更はブラウザに保存されます。</div>
+
+      <div class="card">
+        <div class="card-head"><div class="card-title">登録済みの主催者</div></div>
+        <div class="card-body">
+          <div id="org-mgr-list"></div>
+          <div class="sec-div">主催者を追加</div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;">
+            <input type="email" id="org-add-input" placeholder="neworganizer@gmail.com"
+              style="flex:1;min-width:200px;background:var(--bg3);border:1px solid var(--bdr);border-radius:7px;padding:9px 12px;color:var(--t1);font-size:12px;font-family:'Zen Kaku Gothic New',sans-serif;"
+              onkeydown="if(event.key==='Enter')addOrgFromApp()">
+            <button class="btn btn-primary btn-sm" onclick="addOrgFromApp()">＋ 追加</button>
+          </div>
+          <p style="font-size:10px;color:var(--t3);margin-top:8px;">追加した主催者は次回ログイン時から管理者権限が有効になります。</p>
+        </div>
+      </div>
+    </div>
+
+    <!-- SHEET VIEW -->
+    <div id="p-sheet" class="panel">
+      <div class="s-head">
+        <div class="s-title">📊 スプレッドシートビュー</div>
+        <div class="btn-row">
+          <button class="btn btn-primary btn-sm" onclick="syncToSheet()">☁️ Sheetsに同期</button>
+          <button class="btn btn-ghost btn-sm" onclick="exportCSV()">📥 CSV保存</button>
+        </div>
+      </div>
+      <div class="alert a-info">💡 このビューはGoogleスプレッドシートと同じ形式でデータを表示します。「Sheetsに同期」で実際のスプレッドシートに書き込みます。</div>
+      <div class="tbl-wrap"><div class="tbl-over"><table class="sheet-tbl" id="sheet-tbl"></table></div></div>
+    </div>
+
+  </div>
+</div>
+
+<!-- CANCEL MODAL -->
+<div class="modal-bg" id="cancel-modal">
+  <div class="modal">
+    <h3>⚠️ 申込をキャンセルしますか？</h3>
+    <p>キャンセル後に定員が埋まっている場合、再申込ができないことがあります。</p>
+    <div class="modal-acts">
+      <button class="btn btn-ghost" onclick="closeModal()">戻る</button>
+      <button class="btn btn-danger" onclick="doCancel()">キャンセルする</button>
+    </div>
+  </div>
+</div>
+
+<div id="toast"></div>
+<button id="reset-btn" onclick="resetAll()">⚙️ 設定リセット</button>
+
+<script>
+/* ================================================================
+   STATE
+================================================================ */
+let CFG = {};
+let EVENTS = [];
+let registrations = [];
+let currentUser = null;
+let cancelTarget = null;
+let organizers = []; // email strings, lowercase
+
+const COLS = ['ID','氏名','ふりがな','メール','電話','レベル','イベント','性別','申込日時','ステータス','備考'];
+
+/* ================================================================
+   BOOT
+================================================================ */
+window.onload = () => {
+  const saved = localStorage.getItem('futsal_cfg');
+  if (saved) {
+    CFG = JSON.parse(saved);
+    EVENTS = CFG.events || [];
+    organizers = CFG.organizers || [];
+    registrations = JSON.parse(localStorage.getItem('futsal_regs') || '[]');
+    showScreen('s-login');
+    initGSI();
+    populateEventFilters();
+  } else {
+    showScreen('s-setup');
+    addEventRow();
+  }
+};
+
+function showScreen(id) {
+  document.querySelectorAll('.screen').forEach(s => s.classList.remove('show'));
+  document.getElementById(id).classList.add('show');
+}
+
+/* ================================================================
+   WIZARD NAVIGATION
+================================================================ */
+let currentWizardStep = 1;
+
+function nextStep(from) {
+  if (from === 1) {
+    const cid = document.getElementById('cfg-clientid').value.trim();
+    if (!cid) { toast('⚠️ クライアントIDを入力してください'); return; }
+  }
+  if (from === 2) {
+    const sid = document.getElementById('cfg-sheetid').value.trim();
+    if (!sid) { toast('⚠️ スプレッドシートIDを入力してください'); return; }
+  }
+  if (from === 3) {
+    if (organizers.length === 0) { toast('⚠️ 主催者を1名以上追加してください'); return; }
+  }
+  goWizardStep(from + 1);
+}
+function prevStep(from) { goWizardStep(from - 1); }
+
+function goWizardStep(step) {
+  for (let i = 1; i <= 4; i++) {
+    const el = document.getElementById(`wizard-step-${i}`);
+    if (el) el.style.display = i === step ? '' : 'none';
+    const dot = document.getElementById(`si${i}`);
+    if (dot) {
+      dot.className = 'si-dot' + (i < step ? ' done' : i === step ? ' active' : '');
+      dot.textContent = i < step ? '✓' : i;
+    }
+    const line = document.getElementById(`sl${i}`);
+    if (line) line.className = 'si-line' + (i < step ? ' done' : '');
+  }
+  currentWizardStep = step;
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+}
+
+/* ================================================================
+   ORGANIZER MANAGEMENT (in wizard)
+================================================================ */
+function renderOrgTags() {
+  const el = document.getElementById('org-tags-list');
+  if (!el) return;
+  if (organizers.length === 0) {
+    el.innerHTML = '<p style="font-size:11px;color:var(--t3);">まだ追加されていません</p>';
+    return;
+  }
+  el.innerHTML = organizers.map((email, i) => `
+    <div class="org-mgr-item">
+      <div class="org-info">
+        <div class="org-av">${email[0].toUpperCase()}</div>
+        <div>
+          <div class="org-email">${email} ${i === 0 ? '<span class="org-primary-badge">代表</span>' : ''}</div>
+        </div>
+      </div>
+      ${organizers.length > 1 || i > 0 ? `<button class="btn btn-danger btn-xs" onclick="removeOrg(${i})">削除</button>` : '<span style="font-size:10px;color:var(--t3);">代表</span>'}
+    </div>`).join('');
+}
+
+function addOrg() {
+  const input = document.getElementById('org-input');
+  const email = input.value.trim().toLowerCase();
+  if (!email || !email.includes('@')) { toast('⚠️ 有効なメールアドレスを入力してください'); return; }
+  if (organizers.includes(email)) { toast('⚠️ すでに登録済みです'); return; }
+  organizers.push(email);
+  input.value = '';
+  renderOrgTags();
+  toast(`✅ ${email} を追加しました`);
+}
+
+function removeOrg(i) {
+  if (organizers.length === 1) { toast('⚠️ 主催者は最低1名必要です'); return; }
+  organizers.splice(i, 1);
+  renderOrgTags();
+}
+
+/* ================================================================
+   EVENT ROWS (in wizard)
+================================================================ */
+let evRowCount = 0;
+function addEventRow() {
+  const idx = evRowCount++;
+  const div = document.createElement('div');
+  div.className = 'ev-row';
+  div.id = `ev-row-${idx}`;
+  div.innerHTML = `
+    <div class="ev-row-head">
+      <div class="ev-row-title">📅 イベント ${idx + 1}</div>
+      <button class="btn btn-danger btn-xs" onclick="this.closest('.ev-row').remove()">削除</button>
+    </div>
+    <div class="ev-grid">
+      <div class="ev-fi" style="grid-column:1/-1"><label>イベント名 *</label><input class="ev-name" placeholder="個サル #01 ～初心者歓迎～"></div>
+      <div class="ev-fi"><label>開催日 *</label><input class="ev-date" type="date"></div>
+      <div class="ev-fi"><label>定員（人数）*</label><input class="ev-cap" type="number" value="16" min="1"></div>
+      <div class="ev-fi"><label>開始時間</label><input class="ev-start" type="time" value="10:00"></div>
+      <div class="ev-fi"><label>終了時間</label><input class="ev-end" type="time" value="12:00"></div>
+      <div class="ev-fi"><label>会場</label><input class="ev-venue" placeholder="〇〇フットサルパーク A面"></div>
+      <div class="ev-fi"><label>参加費</label><input class="ev-fee" placeholder="¥1,500"></div>
+      <div class="ev-fi"><label>対象レベル</label><input class="ev-level" placeholder="全レベル / 初心者向け / etc."></div>
+    </div>`;
+  document.getElementById('event-rows').appendChild(div);
+}
+
+/* ================================================================
+   SAVE CONFIG
+================================================================ */
+function saveConfig() {
+  const clientId = document.getElementById('cfg-clientid').value.trim();
+  const apiKey = document.getElementById('cfg-apikey').value.trim();
+  const sheetId = document.getElementById('cfg-sheetid').value.trim();
+  const sheetName = document.getElementById('cfg-sheetname').value.trim() || '参加者管理';
+
+  if (!clientId || !sheetId) { toast('⚠️ クライアントIDとスプレッドシートIDは必須です'); return; }
+  if (!organizers.length) { toast('⚠️ 主催者を追加してください'); return; }
+
+  const events = [];
+  document.querySelectorAll('#event-rows .ev-row').forEach((row, i) => {
+    const name = row.querySelector('.ev-name')?.value.trim();
+    if (!name) return;
+    events.push({
+      id: `ev_${Date.now()}_${i}`,
+      name,
+      date: row.querySelector('.ev-date')?.value || '',
+      start: row.querySelector('.ev-start')?.value || '10:00',
+      end: row.querySelector('.ev-end')?.value || '12:00',
+      venue: row.querySelector('.ev-venue')?.value.trim() || '',
+      fee: row.querySelector('.ev-fee')?.value.trim() || '',
+      level: row.querySelector('.ev-level')?.value.trim() || '',
+      capacity: parseInt(row.querySelector('.ev-cap')?.value) || 16,
+      status: 'open'
+    });
+  });
+
+  if (!events.length) { toast('⚠️ イベントを1つ以上追加してください'); return; }
+
+  CFG = { clientId, apiKey, sheetId, sheetName, organizers, events };
+  EVENTS = events;
+  localStorage.setItem('futsal_cfg', JSON.stringify(CFG));
+  localStorage.setItem('futsal_regs', '[]');
+  registrations = [];
+
+  showScreen('s-login');
+  populateEventFilters();
+  initGSI();
+  toast('✅ 設定を保存しました！');
+}
+
+/* ================================================================
+   DEMO MODE
+================================================================ */
+function loadDemo() {
+  CFG = {
+    clientId: 'DEMO', apiKey: '', sheetId: 'DEMO', sheetName: '参加者管理',
+    organizers: ['organizer@gmail.com', 'cohost@gmail.com'],
+    events: [
+      { id:'ev1', name:'個サル #01 ～初心者歓迎～', date:'2026-04-12', start:'10:00', end:'12:00', venue:'川口フットサルパーク A面', fee:'¥1,500', level:'初心者〜中級者', capacity:16, status:'open' },
+      { id:'ev2', name:'個サル #02 ～中上級者～',   date:'2026-04-19', start:'14:00', end:'16:00', venue:'川口フットサルパーク B面', fee:'¥2,000', level:'中〜上級者',   capacity:14, status:'open' },
+      { id:'ev3', name:'個サル #03 ～女性限定～',   date:'2026-04-26', start:'11:00', end:'13:00', venue:'川口フットサルパーク C面', fee:'¥1,200', level:'全レベル',     capacity:12, status:'open' },
+    ]
+  };
+  EVENTS = CFG.events;
+  organizers = CFG.organizers;
+  registrations = [
+    {id:'r1',userId:'u1',name:'鈴木 一郎',kana:'すずき いちろう',email:'suzuki@ex.com',phone:'090-1111-1111',level:'中級者',eventId:'ev1',gender:'男性',notes:'',status:'確定',createdAt:ts()},
+    {id:'r2',userId:'u2',name:'佐藤 花子',kana:'さとう はなこ',email:'sato@ex.com',phone:'080-2222-2222',level:'初心者',eventId:'ev1',gender:'女性',notes:'初参加です',status:'確定',createdAt:ts()},
+    {id:'r3',userId:'u3',name:'高橋 次郎',kana:'たかはし じろう',email:'takahashi@ex.com',phone:'070-3333-3333',level:'上級者',eventId:'ev2',gender:'男性',notes:'',status:'確定',createdAt:ts()},
+    {id:'r4',userId:'u4',name:'伊藤 美咲',kana:'いとう みさき',email:'ito@ex.com',phone:'090-4444-4444',level:'中級者',eventId:'ev3',gender:'女性',notes:'',status:'確定',createdAt:ts()},
+    {id:'r5',userId:'u5',name:'渡辺 健太',kana:'わたなべ けんた',email:'watanabe@ex.com',phone:'080-5555-5555',level:'中級者',eventId:'ev1',gender:'男性',notes:'',status:'キャンセル待ち',createdAt:ts()},
+  ];
+  localStorage.setItem('futsal_cfg', JSON.stringify(CFG));
+  localStorage.setItem('futsal_regs', JSON.stringify(registrations));
+  currentUser = { name:'デモ 主催者', email:'organizer@gmail.com', picture:'', id:'demo_org' };
+  populateEventFilters();
+  setupApp();
+}
+
+/* ================================================================
+   GOOGLE SIGN-IN
+================================================================ */
+function initGSI() {
+  if (CFG.clientId === 'DEMO') return;
+  if (typeof google === 'undefined') { setTimeout(initGSI, 600); return; }
+  google.accounts.id.initialize({
+    client_id: CFG.clientId,
+    callback: onGSISignIn,
+    auto_select: false
+  });
+  google.accounts.id.renderButton(
+    document.getElementById('google-signin-btn'),
+    { theme:'filled_black', size:'large', text:'signin_with', shape:'rectangular', width:300 }
+  );
+}
+
+function onGSISignIn(response) {
+  const payload = JSON.parse(atob(response.credential.split('.')[1]));
+  currentUser = { name: payload.name, email: payload.email, picture: payload.picture, id: payload.sub, token: response.credential };
+  setupApp();
+}
+
+function signOut() {
+  currentUser = null;
+  if (typeof google !== 'undefined') google.accounts.id.disableAutoSelect();
+  showScreen('s-login');
+  go('p-events', document.querySelector('[data-p="p-events"]'));
+}
+
+/* ================================================================
+   APP SETUP
+================================================================ */
+function setupApp() {
+  // Avatar
+  if (currentUser.picture) {
+    const img = document.getElementById('av-img');
+    img.src = currentUser.picture; img.style.display = '';
+    document.getElementById('av-init').style.display = 'none';
+  } else {
+    document.getElementById('av-init').textContent = currentUser.name[0];
+  }
+  document.getElementById('av-name').textContent = currentUser.name;
+
+  const org = isOrg();
+  const rp = document.getElementById('av-role');
+  rp.textContent = org ? '主催者' : '参加者';
+  rp.className = org ? 'role-pill pill-org' : 'role-pill pill-user';
+  document.querySelectorAll('.org-only').forEach(el => el.style.display = org ? 'flex' : 'none');
+
+  showScreen('s-app');
+  renderEvents();
+  renderMine();
+  if (org) { renderAdminStats(); renderTable(); renderSheetView(); renderOrgMgr(); updateCnt(); if(CFG.sheetId!=='DEMO') loadFromSheet(); }
+}
+
+function isOrg() {
+  return currentUser && (CFG.organizers || organizers).map(e=>e.toLowerCase()).includes(currentUser.email.toLowerCase());
+}
+
+/* ================================================================
+   EVENTS
+================================================================ */
+function getCount(evId, status) {
+  return registrations.filter(r => r.eventId === evId && r.status === status).length;
+}
+
+function renderEvents() {
+  const el = document.getElementById('events-list');
+  if (!EVENTS.length) { el.innerHTML = '<div class="empty"><div class="ico">📅</div><p>イベントが登録されていません</p></div>'; return; }
+  el.innerHTML = EVENTS.map(ev => {
+    const confirmed = getCount(ev.id, '確定');
+    const pct = Math.min(100, Math.round((confirmed / ev.capacity) * 100));
+    const fillCls = pct < 70 ? 'fill-ok' : pct < 100 ? 'fill-warn' : 'fill-full';
+    const numCls = pct < 70 ? 'cv-g' : pct < 100 ? 'cv-y' : 'cv-r';
+    const chip = pct >= 100 ? '<span class="chip chip-full">● 定員満了</span>' : '<span class="chip chip-open">● 受付中</span>';
+    const dateStr = ev.date ? new Date(ev.date + 'T00:00:00').toLocaleDateString('ja-JP', { year:'numeric', month:'long', day:'numeric', weekday:'short' }) : '';
+    return `<div class="event-card">
+      <div style="display:flex;justify-content:space-between;align-items:flex-start;flex-wrap:wrap;gap:6px;margin-bottom:6px;">
+        <div class="event-title">${ev.name}</div>${chip}
+      </div>
+      <div class="event-meta">
+        ${dateStr ? `<div class="meta-item">📅 ${dateStr}</div>` : ''}
+        <div class="meta-item">🕐 ${ev.start}〜${ev.end}</div>
+        ${ev.venue ? `<div class="meta-item">📍 ${ev.venue}</div>` : ''}
+        ${ev.fee ? `<div class="meta-item">💴 ${ev.fee}</div>` : ''}
+        ${ev.level ? `<div class="meta-item">⚽ ${ev.level}</div>` : ''}
+      </div>
+      <div>
+        <div class="cap-labels">
+          <span style="color:var(--t3);font-size:10px;">参加者数</span>
+          <span class="${numCls}" style="font-size:11px;font-weight:700;">${confirmed} / ${ev.capacity}名</span>
+        </div>
+        <div class="cap-bar"><div class="cap-fill ${fillCls}" style="width:${pct}%"></div></div>
+      </div>
+    </div>`;
+  }).join('');
+}
+
+function populateEventFilters() {
+  ['f-event', 'flt-ev'].forEach(id => {
+    const sel = document.getElementById(id);
+    if (!sel) return;
+    while (sel.options.length > 1) sel.remove(1);
+    EVENTS.forEach(ev => {
+      const opt = document.createElement('option');
+      opt.value = ev.id; opt.textContent = ev.name;
+      sel.appendChild(opt);
+    });
+  });
+}
+
+/* ================================================================
+   REGISTRATION
+================================================================ */
+function submitReg() {
+  if (!currentUser) return;
+  const name = document.getElementById('f-name').value.trim();
+  const kana = document.getElementById('f-kana').value.trim();
+  const phone = document.getElementById('f-phone').value.trim();
+  const level = document.getElementById('f-level').value;
+  const eventId = document.getElementById('f-event').value;
+  const gender = document.getElementById('f-gender').value;
+  const notes = document.getElementById('f-notes').value.trim();
+  const alertEl = document.getElementById('reg-alert');
+
+  if (!name || !kana || !phone || !level || !eventId) {
+    alertEl.innerHTML = '<div class="alert a-err">⚠️ 必須項目をすべて入力してください。</div>'; return;
+  }
+  const dup = registrations.find(r => r.userId === currentUser.id && r.eventId === eventId && r.status !== 'キャンセル済');
+  if (dup) { alertEl.innerHTML = '<div class="alert a-warn">⚠️ このイベントにはすでに申込済みです。</div>'; return; }
+
+  const ev = EVENTS.find(e => e.id === eventId);
+  const confirmed = getCount(eventId, '確定');
+  const status = confirmed >= ev.capacity ? 'キャンセル待ち' : '確定';
+  const reg = { id:'r'+Date.now(), userId:currentUser.id, name, kana, email:currentUser.email, phone, level, eventId, gender, notes, status, createdAt:ts() };
+  registrations.push(reg);
+  saveRegs();
+
+  if (CFG.sheetId !== 'DEMO') appendToSheet(reg);
+
+  alertEl.innerHTML = status === '確定'
+    ? `<div class="alert a-ok">✅ 「${ev.name}」への参加申込が完了しました！</div>`
+    : `<div class="alert a-warn">⏳ 申込受付。現在定員満了のため、キャンセル待ちに登録されました。</div>`;
+
+  ['f-name','f-kana','f-phone','f-notes'].forEach(id => document.getElementById(id).value = '');
+  ['f-level','f-event'].forEach(id => document.getElementById(id).value = '');
+
+  renderEvents(); renderMine();
+  if (isOrg()) { renderAdminStats(); renderTable(); renderSheetView(); updateCnt(); }
+  toast(status === '確定' ? '✅ 申込完了！' : '⏳ キャンセル待ちに登録');
+}
+
+/* ================================================================
+   MY STATUS
+================================================================ */
+function renderMine() {
+  if (!currentUser) return;
+  const mine = registrations.filter(r => r.userId === currentUser.id);
+  const el = document.getElementById('mine-list');
+  if (!mine.length) {
+    el.innerHTML = '<div class="my-card"><div class="empty"><div class="ico">📋</div><p>まだ申込がありません。<br>「参加申込」から申し込んでください。</p></div></div>';
+    return;
+  }
+  const chipMap = { '確定':'<span class="chip chip-confirm">✅ 確定</span>', 'キャンセル待ち':'<span class="chip chip-wait">⏳ 待機中</span>', 'キャンセル済':'<span class="chip chip-cancel">❌ 取消</span>' };
+  el.innerHTML = mine.map(r => {
+    const ev = EVENTS.find(e => e.id === r.eventId);
+    const dateStr = ev?.date ? new Date(ev.date+'T00:00:00').toLocaleDateString('ja-JP',{year:'numeric',month:'long',day:'numeric',weekday:'short'}) : '-';
+    const cancelBtn = r.status !== 'キャンセル済' ? `<button class="btn btn-danger btn-sm" onclick="openCancelModal('${r.id}')">キャンセル申請</button>` : '';
+    return `<div class="my-card">
+      <div style="display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:12px;flex-wrap:wrap;gap:6px;">
+        <div style="font-size:14px;font-weight:700;">${ev?.name || '不明'}</div>${chipMap[r.status]||''}
+      </div>
+      <div class="my-row"><span class="my-lbl">📅 開催日</span><span class="my-val">${dateStr}</span></div>
+      <div class="my-row"><span class="my-lbl">🕐 時間</span><span class="my-val">${ev?.start||'-'}〜${ev?.end||'-'}</span></div>
+      <div class="my-row"><span class="my-lbl">📍 会場</span><span class="my-val">${ev?.venue||'-'}</span></div>
+      <div class="my-row"><span class="my-lbl">⚽ レベル</span><span class="my-val">${r.level}</span></div>
+      <div class="my-row"><span class="my-lbl">申込日時</span><span class="my-val">${r.createdAt}</span></div>
+      ${r.notes?`<div class="my-row"><span class="my-lbl">📝 備考</span><span class="my-val">${r.notes}</span></div>`:''}
+      <div style="margin-top:10px;">${cancelBtn}</div>
+    </div>`;
+  }).join('');
+}
+
+/* ================================================================
+   CANCEL
+================================================================ */
+function openCancelModal(id) { cancelTarget = id; document.getElementById('cancel-modal').classList.add('open'); }
+function closeModal() { cancelTarget = null; document.getElementById('cancel-modal').classList.remove('open'); }
+function doCancel() {
+  const reg = registrations.find(r => r.id === cancelTarget);
+  if (reg) {
+    reg.status = 'キャンセル済';
+    const wl = registrations.filter(r => r.eventId === reg.eventId && r.status === 'キャンセル待ち');
+    if (wl.length) { wl[0].status = '確定'; toast('⬆️ キャンセル待ちの方が繰り上がりました'); }
+    saveRegs();
+    renderMine(); renderEvents();
+    if (isOrg()) { renderAdminStats(); renderTable(); renderSheetView(); updateCnt(); }
+    if (CFG.sheetId !== 'DEMO') syncToSheet();
+  }
+  closeModal();
+  toast('✅ キャンセル完了');
+}
+
+/* ================================================================
+   ADMIN TABLE
+================================================================ */
+function renderAdminStats() {
+  const total = registrations.filter(r => r.status !== 'キャンセル済').length;
+  const conf  = registrations.filter(r => r.status === '確定').length;
+  const wait  = registrations.filter(r => r.status === 'キャンセル待ち').length;
+  const canc  = registrations.filter(r => r.status === 'キャンセル済').length;
+  document.getElementById('admin-stats').innerHTML = `
+    <div class="stat"><div class="stat-l">総申込</div><div class="stat-v cv-b">${total}</div></div>
+    <div class="stat"><div class="stat-l">確定</div><div class="stat-v cv-g">${conf}</div></div>
+    <div class="stat"><div class="stat-l">キャンセル待ち</div><div class="stat-v cv-y">${wait}</div></div>
+    <div class="stat"><div class="stat-l">キャンセル済</div><div class="stat-v cv-r">${canc}</div></div>`;
+}
+
+function renderTable() {
+  const srch = document.getElementById('srch')?.value.toLowerCase() || '';
+  const fEv  = document.getElementById('flt-ev')?.value || '';
+  const fSt  = document.getElementById('flt-st')?.value || '';
+  const data = registrations.filter(r => {
+    return (!srch || r.name.includes(srch) || (r.email||'').includes(srch))
+        && (!fEv || r.eventId === fEv)
+        && (!fSt || r.status === fSt);
+  });
+  const chipMap = {
+    '確定':'<span class="chip chip-confirm" style="font-size:8px;">確定</span>',
+    'キャンセル待ち':'<span class="chip chip-wait" style="font-size:8px;">待機</span>',
+    'キャンセル済':'<span class="chip chip-cancel" style="font-size:8px;">取消</span>'
+  };
+  const tb = document.getElementById('tbl-body');
+  if (!data.length) { tb.innerHTML='<tr><td colspan="9"><div class="empty"><div class="ico">🔍</div><p>該当者がいません</p></div></td></tr>'; return; }
+  tb.innerHTML = data.map((r, i) => {
+    const ev = EVENTS.find(e => e.id === r.eventId);
+    const cancelBtn = r.status !== 'キャンセル済' ? `<button class="btn btn-danger btn-xs" onclick="adminCancel('${r.id}')">取消</button>` : '<span style="color:var(--t3);font-size:9px;">-</span>';
+    return `<tr>
+      <td style="color:var(--t3)">${i+1}</td>
+      <td style="font-weight:600">${r.name}</td>
+      <td style="color:var(--t2)">${r.email||'-'}</td>
+      <td>${r.phone||'-'}</td>
+      <td>${r.level}</td>
+      <td style="color:var(--t2)">${ev ? ev.name.substring(0,12)+'…' : '-'}</td>
+      <td style="color:var(--t3)">${r.createdAt}</td>
+      <td>${chipMap[r.status]||r.status}</td>
+      <td>${cancelBtn}</td>
+    </tr>`;
+  }).join('');
+}
+
+function adminCancel(id) {
+  const reg = registrations.find(r => r.id === id);
+  if (reg && confirm(`${reg.name}さんの申込を取り消しますか？`)) {
+    reg.status = 'キャンセル済';
+    const wl = registrations.filter(r => r.eventId === reg.eventId && r.status === 'キャンセル待ち');
+    if (wl.length) wl[0].status = '確定';
+    saveRegs(); renderAdminStats(); renderTable(); renderEvents(); renderSheetView(); updateCnt();
+    if (CFG.sheetId !== 'DEMO') syncToSheet();
+    toast('✅ 取り消しました');
+  }
+}
+
+function updateCnt() {
+  document.getElementById('admin-cnt').textContent = registrations.filter(r => r.status !== 'キャンセル済').length;
+}
+
+/* ================================================================
+   ORGANIZER MANAGEMENT (in app)
+================================================================ */
+function renderOrgMgr() {
+  const el = document.getElementById('org-mgr-list');
+  if (!el) return;
+  const orgs = CFG.organizers || [];
+  el.innerHTML = orgs.map((email, i) => `
+    <div class="org-mgr-item">
+      <div class="org-info">
+        <div class="org-av">${email[0].toUpperCase()}</div>
+        <div>
+          <span class="org-email">${email}</span>
+          ${i === 0 ? '<span class="org-primary-badge">代表</span>' : ''}
+        </div>
+      </div>
+      <div style="display:flex;gap:6px;align-items:center;">
+        ${i > 0 ? `<button class="btn btn-ghost btn-xs" onclick="setOrgPrimary(${i})">代表に設定</button>` : ''}
+        ${orgs.length > 1 ? `<button class="btn btn-danger btn-xs" onclick="removeOrgFromApp(${i})">削除</button>` : ''}
+      </div>
+    </div>`).join('');
+}
+
+function addOrgFromApp() {
+  const input = document.getElementById('org-add-input');
+  const email = input.value.trim().toLowerCase();
+  if (!email || !email.includes('@')) { toast('⚠️ 有効なアドレスを入力してください'); return; }
+  if (CFG.organizers.includes(email)) { toast('⚠️ すでに登録済みです'); return; }
+  CFG.organizers.push(email);
+  localStorage.setItem('futsal_cfg', JSON.stringify(CFG));
+  input.value = '';
+  renderOrgMgr();
+  toast(`✅ ${email} を主催者に追加しました`);
+}
+
+function removeOrgFromApp(i) {
+  if (CFG.organizers.length <= 1) { toast('⚠️ 主催者は最低1名必要です'); return; }
+  const removed = CFG.organizers[i];
+  CFG.organizers.splice(i, 1);
+  localStorage.setItem('futsal_cfg', JSON.stringify(CFG));
+  renderOrgMgr();
+  toast(`🗑️ ${removed} を削除しました`);
+}
+
+function setOrgPrimary(i) {
+  const email = CFG.organizers[i];
+  CFG.organizers.splice(i, 1);
+  CFG.organizers.unshift(email);
+  localStorage.setItem('futsal_cfg', JSON.stringify(CFG));
+  renderOrgMgr();
+  toast(`✅ ${email} を代表主催者に設定しました`);
+}
+
+/* ================================================================
+   SHEET VIEW
+================================================================ */
+function renderSheetView() {
+  const statusMap = { '確定':'✅確定', 'キャンセル待ち':'⏳待機', 'キャンセル済':'❌取消' };
+  const head = `<thead><tr>${COLS.map(c=>`<th>${c}</th>`).join('')}</tr></thead>`;
+  const rows = registrations.map((r, i) => {
+    const ev = EVENTS.find(e => e.id === r.eventId);
+    const cls = r.status==='キャンセル済'?'row-cancel':r.status==='キャンセル待ち'?'row-wait':'';
+    const cells = [i+1, r.name, r.kana||'', r.email||'', r.phone||'', r.level, ev?ev.name:'', r.gender||'', r.createdAt, statusMap[r.status]||r.status, r.notes||''];
+    return `<tr class="${cls}">${cells.map(c=>`<td>${c}</td>`).join('')}</tr>`;
+  }).join('');
+  document.getElementById('sheet-tbl').innerHTML = head + `<tbody>${rows}</tbody>`;
+}
+
+/* ================================================================
+   GOOGLE SHEETS API
+================================================================ */
+const SHEET_COLS = 'A:K';
+
+async function sheetsReq(method, path, body = null) {
+  if (!currentUser?.token) return null;
+  const opts = {
+    method,
+    headers: { 'Authorization': `Bearer ${currentUser.token}`, 'Content-Type': 'application/json' }
+  };
+  if (body) opts.body = JSON.stringify(body);
+  try {
+    const res = await fetch(`https://sheets.googleapis.com/v4/spreadsheets/${CFG.sheetId}/${path}`, opts);
+    if (!res.ok) { console.error('Sheets API error', res.status, await res.text()); return null; }
+    return res.json();
+  } catch(e) { console.error(e); return null; }
+}
+
+async function appendToSheet(reg) {
+  const ev = EVENTS.find(e => e.id === reg.eventId);
+  const row = [reg.id, reg.name, reg.kana||'', reg.email||'', reg.phone||'', reg.level, ev?ev.name:'', reg.gender||'', reg.createdAt, reg.status, reg.notes||''];
+  const range = `${CFG.sheetName}!${SHEET_COLS}`;
+  await sheetsReq('POST', `values/${encodeURIComponent(range)}:append?valueInputOption=RAW&insertDataOption=INSERT_ROWS`, {
+    range, majorDimension:'ROWS', values:[row]
+  });
+}
+
+async function syncToSheet() {
+  if (CFG.sheetId === 'DEMO') { toast('🎮 デモモードのためスキップ'); return; }
+  toast('☁️ 同期中...');
+  const range = `${CFG.sheetName}!${SHEET_COLS}`;
+  const rows = [COLS, ...registrations.map(r => {
+    const ev = EVENTS.find(e => e.id === r.eventId);
+    return [r.id, r.name, r.kana||'', r.email||'', r.phone||'', r.level, ev?ev.name:'', r.gender||'', r.createdAt, r.status, r.notes||''];
+  })];
+  const res = await sheetsReq('PUT', `values/${encodeURIComponent(range)}?valueInputOption=RAW`, {
+    range, majorDimension:'ROWS', values:rows
+  });
+  toast(res ? '✅ スプレッドシートに同期しました！' : '❌ 同期失敗。スプレッドシートの共有設定を確認してください。');
+}
+
+async function loadFromSheet() {
+  if (CFG.sheetId === 'DEMO') return;
+  const spin = document.getElementById('load-spin');
+  if (spin) spin.style.display = '';
+  const range = `${CFG.sheetName}!${SHEET_COLS}`;
+  const res = await sheetsReq('GET', `values/${encodeURIComponent(range)}`);
+  if (spin) spin.style.display = 'none';
+  if (!res?.values || res.values.length < 2) { toast('ℹ️ スプレッドシートにデータがありません（ヘッダー行のみ）'); return; }
+  const [_header, ...rows] = res.values;
+  registrations = rows.filter(r => r[0]).map(r => ({
+    id: r[0]||'', name: r[1]||'', kana: r[2]||'', email: r[3]||'', phone: r[4]||'',
+    level: r[5]||'', eventId: findEvByName(r[6])||r[6]||'', gender: r[7]||'',
+    createdAt: r[8]||'', status: r[9]||'確定', notes: r[10]||'',
+    userId: r[3]||''
+  }));
+  saveRegs();
+  renderEvents(); renderMine(); renderAdminStats(); renderTable(); renderSheetView(); updateCnt();
+  toast(`✅ ${registrations.length}件のデータを読み込みました`);
+}
+
+function findEvByName(name) {
+  const ev = EVENTS.find(e => e.name === name);
+  return ev ? ev.id : '';
+}
+
+/* ================================================================
+   EXPORT CSV
+================================================================ */
+function exportCSV() {
+  const heads = ['No','氏名','ふりがな','メール','電話番号','レベル','イベント','性別','申込日時','ステータス','備考'];
+  const rows = registrations.map((r, i) => {
+    const ev = EVENTS.find(e => e.id === r.eventId);
+    return [i+1, r.name, r.kana||'', r.email||'', r.phone||'', r.level, ev?ev.name:'', r.gender||'', r.createdAt, r.status, r.notes||'']
+      .map(v => `"${String(v).replace(/"/g,'""')}"`).join(',');
+  });
+  const csv = '\uFEFF' + [heads.join(','), ...rows].join('\n');
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([csv], { type:'text/csv;charset=utf-8;' }));
+  a.download = `futsal_${new Date().toISOString().slice(0,10)}.csv`;
+  a.click();
+  toast('📥 CSVを書き出しました');
+}
+
+/* ================================================================
+   UTILS
+================================================================ */
+function ts() {
+  const n = new Date();
+  return `${n.getFullYear()}/${p(n.getMonth()+1)}/${p(n.getDate())} ${p(n.getHours())}:${p(n.getMinutes())}`;
+}
+function p(n) { return String(n).padStart(2, '0'); }
+function saveRegs() { localStorage.setItem('futsal_regs', JSON.stringify(registrations)); }
+
+function toast(msg) {
+  const t = document.getElementById('toast');
+  t.textContent = msg; t.classList.add('show');
+  setTimeout(() => t.classList.remove('show'), 3000);
+}
+
+function go(panelId, el) {
+  document.querySelectorAll('.panel').forEach(p => p.classList.remove('on'));
+  document.querySelectorAll('.tab').forEach(t => t.classList.remove('on'));
+  document.getElementById(panelId).classList.add('on');
+  if (el) el.classList.add('on');
+  if (panelId === 'p-mine') renderMine();
+  if (panelId === 'p-admin') { renderAdminStats(); renderTable(); }
+  if (panelId === 'p-sheet') renderSheetView();
+  if (panelId === 'p-orgs') renderOrgMgr();
+}
+
+function copyText(text) {
+  navigator.clipboard.writeText(text).then(() => toast('📋 コピーしました'));
+}
+
+function resetAll() {
+  if (confirm('設定と申込データをすべてリセットしますか？')) {
+    localStorage.clear(); location.reload();
+  }
+}
+</script>
+</body>
+</html>
